@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>餐廳人潮即時監控 - 隨機初始版</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; background: #f4f7f6; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: 90%; max-width: 900px; margin-top: 20px; }
+        .card { padding: 50px 20px; border-radius: 15px; color: white; text-align: center; font-size: 1.6rem; font-weight: bold; transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .status-label { font-size: 1.1rem; margin-top: 12px; padding: 4px 12px; background: rgba(255,255,255,0.2); border-radius: 20px; display: inline-block; }
+        .timer-box { font-size: 1.2rem; background: white; padding: 10px 25px; border-radius: 50px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); color: #555; }
+        
+        /* 狀態顏色定義 */
+        .color-0 { background-color: #8e8e93; } /* 灰色-打烊 */
+        .color-1 { background-color: #34c759; } /* 綠色-空閒 */
+        .color-2 { background-color: #ffcc00; color: #333; } /* 黃色-正常 */
+        .color-3 { background-color: #ff9500; } /* 橘色-略多 */
+        .color-4 { background-color: #ff3b30; } /* 紅色-客滿 */
+    </style>
+</head>
+<body>
+    <h1>餐廳即時狀態監控</h1>
+    <div class="timer-box" id="timer">下次刷新倒數：05:00</div>
+    <div class="grid" id="board"></div>
+
+    <script>
+        const restaurants = ["錸一鍋", "焱鐵板燒", "麥當勞", "超牛牛排", "小而大餃子館", "黑宅拉麵"];
+        const statusMap = ["打烊", "空閒", "正常", "略多", "客滿"];
+        
+        // --- 修改後的初始狀態邏輯 ---
+        function getInitialData() {
+            let initial;
+            do {
+                initial = restaurants.map(name => ({
+                    name: name,
+                    status: Math.floor(Math.random() * 4) + 1, // 初始隨機 1~4，避開打烊
+                    closedCount: 0
+                }));
+            } while (new Set(initial.map(r => r.status)).size === 1); // 確保初始不全同
+            return initial;
+        }
+
+        let data = getInitialData();
+
+        function updateLogic() {
+            // 1. 每家餐廳獨立變動
+            data = data.map(res => {
+                if (res.status === 0) {
+                    res.closedCount++;
+                    if (res.closedCount < 12) return res; 
+                    if (res.closedCount >= 49) { res.status = 1; res.closedCount = 0; return res; }
+                    if (Math.random() > 0.7) { res.status = 1; res.closedCount = 0; }
+                    return res;
+                }
+                
+                // 限制 3(1): 每次增減不超過 1
+                const change = Math.floor(Math.random() * 3) - 1; 
+                let nextStatus = Math.max(0, Math.min(4, res.status + change));
+                
+                if (nextStatus === 0) res.closedCount = 1;
+                res.status = nextStatus;
+                return res;
+            });
+
+            // 2. 禁止 6 間餐廳狀態完全相同
+            if (new Set(data.map(r => r.status)).size === 1) {
+                const randomIndex = Math.floor(Math.random() * 6);
+                data[randomIndex].status = (data[randomIndex].status + 1) % 5;
+            }
+
+            render();
+        }
+
+        function render() {
+            const board = document.getElementById('board');
+            board.innerHTML = data.map(res => `
+                <div class="card color-${res.status}">
+                    ${res.name}
+                    <br><span class="status-label">${statusMap[res.status]}</span>
+                </div>
+            `).join('');
+        }
+
+        // 5 分鐘刷新邏輯
+        let timeLeft = 300;
+        setInterval(() => {
+            timeLeft--;
+            if (timeLeft < 0) {
+                updateLogic();
+                timeLeft = 300;
+            }
+            const mins = Math.floor(timeLeft / 60);
+            const secs = timeLeft % 60;
+            document.getElementById('timer').innerText = `下次刷新倒數：${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }, 1000);
+
+        render(); // 初始渲染
+    </script>
+</body>
+</html>
